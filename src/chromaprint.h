@@ -92,6 +92,7 @@ enum ChromaprintAlgorithm {
 	CHROMAPRINT_ALGORITHM_TEST3,
 	CHROMAPRINT_ALGORITHM_TEST4,                   // removes leading silence
 	CHROMAPRINT_ALGORITHM_TEST5,
+	CHROMAPRINT_ALGORITHM_CP2,                     // learned hash on 24 log bands, same item format (src/cp2)
 	CHROMAPRINT_ALGORITHM_DEFAULT = CHROMAPRINT_ALGORITHM_TEST2,
 };
 

@@ -44,7 +44,7 @@ const char *g_help =
 	"  -channels NUM  Set the number of channels in the input audio\n"
 	"  -length SECS   Restrict the duration of the processed input audio (default 120)\n"
 	"  -chunk SECS    Split the input audio into chunks of this duration\n"
-	"  -algorithm NUM Set the algorithm method (default 2)\n"
+	"  -algorithm NUM Set the algorithm method (default 2, 6 = CP2)\n"
 	"  -overlap       Overlap the chunks slightly to make sure audio on the edges is fingerprinted\n"
 	"  -ts            Output UNIX timestamps for chunked results, useful when fingerprinting real-time audio stream\n"
 	"  -raw           Output fingerprints in the uncompressed format\n"
@@ -102,10 +102,10 @@ static void ParseOptions(int &argc, char **argv) {
 			i++;
         } else if ((!strcmp(argv[i], "-algorithm") || !strcmp(argv[i], "-a")) && i + 1 < argc) {
             auto value = atoi(argv[i + 1]);
-            if (value >= 1 && value <= 5) {
+            if (value >= 1 && value <= 6) {
                 g_algorithm = (ChromaprintAlgorithm)(value - 1);
             } else {
-                fprintf(stderr, "ERROR: The argument for %s must be 1 - 5\n", argv[i]);
+                fprintf(stderr, "ERROR: The argument for %s must be 1 - 6\n", argv[i]);
                 exit(2);
             }
             i++;

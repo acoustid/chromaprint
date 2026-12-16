@@ -13,7 +13,8 @@ FFTLib::FFTLib(size_t frame_size) : m_frame_size(frame_size) {
 	
 	// Initialize the RDFT transform context
 	// For real-to-complex transform: inv=0, no scaling, no special flags
-	int ret = av_tx_init(&m_tx_ctx, &m_tx_fn, AV_TX_FLOAT_RDFT, 0, frame_size, NULL, 0);
+	const float scale = 1.0f;  // av_tx_init reads the scale for float transforms; NULL crashes
+	int ret = av_tx_init(&m_tx_ctx, &m_tx_fn, AV_TX_FLOAT_RDFT, 0, frame_size, &scale, 0);
 	if (ret < 0) {
 		// Handle initialization error - this should not happen with valid parameters
 		m_tx_ctx = NULL;

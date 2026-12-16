@@ -19,6 +19,7 @@ add_executable(all_tests
   test_audio_processor.cpp
   test_simhash.cpp
   test_chromaprint.cpp
+  test_cp2.cpp
   test_chroma.cpp
   test_chroma_filter.cpp
   test_chroma_resampler.cpp

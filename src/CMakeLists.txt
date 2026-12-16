@@ -8,6 +8,11 @@ set(chromaprint_SOURCES
   spectrum.cpp
   fft.cpp
   fingerprinter.cpp
+  fingerprint_pipeline.h
+  fingerprint_pipeline.cpp
+  cp2/cp2_fingerprinter.h
+  cp2/cp2_fingerprinter.cpp
+  cp2/cp2_weights.h
   image_builder.cpp
   simhash.h
   simhash.cpp

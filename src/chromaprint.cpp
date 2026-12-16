@@ -7,7 +7,7 @@
 #include <memory>
 #include <cstring>
 #include <chromaprint.h>
-#include "fingerprinter.h"
+#include "fingerprint_pipeline.h"
 #include "fingerprint_compressor.h"
 #include "fingerprint_decompressor.h"
 #include "fingerprint_matcher.h"
@@ -21,9 +21,9 @@ using namespace chromaprint;
 struct ChromaprintContextPrivate {
 	ChromaprintContextPrivate(int algorithm)
 		: algorithm(algorithm),
-		  fingerprinter(CreateFingerprinterConfiguration(algorithm)) {}
+		  fingerprinter(CreateFingerprintPipeline(algorithm)) {}
 	int algorithm;
-	Fingerprinter fingerprinter;
+	std::unique_ptr<FingerprintPipeline> fingerprinter;
 	FingerprintCompressor compressor;
 	std::string tmp_fingerprint;
 };
@@ -55,7 +55,12 @@ const char *chromaprint_get_version(void)
 
 ChromaprintContext *chromaprint_new(int algorithm)
 {
-	return new ChromaprintContextPrivate(algorithm);
+	auto ctx = new ChromaprintContextPrivate(algorithm);
+	if (!ctx->fingerprinter) {
+		// unknown algorithm: keep the old behaviour (the TEST1 configuration)
+		ctx->fingerprinter.reset(CreateFingerprintPipeline(CHROMAPRINT_ALGORITHM_TEST1));
+	}
+	return ctx;
 }
 
 void chromaprint_free(ChromaprintContext *ctx)
@@ -74,7 +79,7 @@ int chromaprint_get_algorithm(ChromaprintContext *ctx)
 int chromaprint_set_option(ChromaprintContext *ctx, const char *name, int value)
 {
 	FAIL_IF(!ctx, "context can't be NULL");
-	return ctx->fingerprinter.SetOption(name, value) ? 1 : 0;
+	return ctx->fingerprinter->SetOption(name, value) ? 1 : 0;
 }
 
 int chromaprint_get_num_channels(ChromaprintContext *ctx)
@@ -84,53 +89,53 @@ int chromaprint_get_num_channels(ChromaprintContext *ctx)
 
 int chromaprint_get_sample_rate(ChromaprintContext *ctx)
 {
-	return ctx ? ctx->fingerprinter.config()->sample_rate() : 0;
+	return ctx ? ctx->fingerprinter->sample_rate() : 0;
 }
 
 int chromaprint_get_item_duration(ChromaprintContext *ctx)
 {
-	return ctx ? ctx->fingerprinter.config()->item_duration() : 0;
+	return ctx ? ctx->fingerprinter->item_duration() : 0;
 }
 
 int chromaprint_get_item_duration_ms(ChromaprintContext *ctx)
 {
-	return ctx ? ctx->fingerprinter.config()->item_duration_in_seconds() * 1000 : 0;
+	return ctx ? ctx->fingerprinter->item_duration() * 1000 / ctx->fingerprinter->sample_rate() : 0;
 }
 
 int chromaprint_get_delay(ChromaprintContext *ctx)
 {
-	return ctx ? ctx->fingerprinter.config()->delay() : 0;
+	return ctx ? ctx->fingerprinter->delay() : 0;
 }
 
 int chromaprint_get_delay_ms(ChromaprintContext *ctx)
 {
-	return ctx ? ctx->fingerprinter.config()->delay_in_seconds() * 1000 : 0;
+	return ctx ? ctx->fingerprinter->delay() * 1000 / ctx->fingerprinter->sample_rate() : 0;
 }
 
 int chromaprint_start(ChromaprintContext *ctx, int sample_rate, int num_channels)
 {
 	FAIL_IF(!ctx, "context can't be NULL");
-	return ctx->fingerprinter.Start(sample_rate, num_channels) ? 1 : 0;
+	return ctx->fingerprinter->Start(sample_rate, num_channels) ? 1 : 0;
 }
 
 int chromaprint_feed(ChromaprintContext *ctx, const int16_t *data, int length)
 {
 	FAIL_IF(!ctx, "context can't be NULL");
-	ctx->fingerprinter.Consume(data, length);
+	ctx->fingerprinter->Consume(data, length);
 	return 1;
 }
 
 int chromaprint_finish(ChromaprintContext *ctx)
 {
 	FAIL_IF(!ctx, "context can't be NULL");
-	ctx->fingerprinter.Finish();
+	ctx->fingerprinter->Finish();
 	return 1;
 }
 
 int chromaprint_get_fingerprint(ChromaprintContext *ctx, char **data)
 {
 	FAIL_IF(!ctx, "context can't be NULL");
-	ctx->compressor.Compress(ctx->fingerprinter.GetFingerprint(), ctx->algorithm, ctx->tmp_fingerprint);
+	ctx->compressor.Compress(ctx->fingerprinter->GetFingerprint(), ctx->algorithm, ctx->tmp_fingerprint);
 	*data = (char *) malloc(GetBase64EncodedSize(ctx->tmp_fingerprint.size()) + 1);
 	FAIL_IF(!*data, "can't allocate memory for the result");
 	Base64Encode(ctx->tmp_fingerprint.begin(), ctx->tmp_fingerprint.end(), *data, true);
@@ -140,7 +145,7 @@ int chromaprint_get_fingerprint(ChromaprintContext *ctx, char **data)
 int chromaprint_get_raw_fingerprint(ChromaprintContext *ctx, uint32_t **data, int *size)
 {
 	FAIL_IF(!ctx, "context can't be NULL");
-	const auto fingerprint = ctx->fingerprinter.GetFingerprint();
+	const auto fingerprint = ctx->fingerprinter->GetFingerprint();
 	*data = (uint32_t *) malloc(sizeof(uint32_t) * fingerprint.size());
 	FAIL_IF(!*data, "can't allocate memory for the result");
 	*size = int(fingerprint.size());
@@ -151,7 +156,7 @@ int chromaprint_get_raw_fingerprint(ChromaprintContext *ctx, uint32_t **data, in
 int chromaprint_get_raw_fingerprint_size(ChromaprintContext *ctx, int *size)
 {
 	FAIL_IF(!ctx, "context can't be NULL");
-	const auto fingerprint = ctx->fingerprinter.GetFingerprint();
+	const auto fingerprint = ctx->fingerprinter->GetFingerprint();
 	*size = int(fingerprint.size());
 	return 1;
 }
@@ -159,14 +164,14 @@ int chromaprint_get_raw_fingerprint_size(ChromaprintContext *ctx, int *size)
 int chromaprint_get_fingerprint_hash(ChromaprintContext *ctx, uint32_t *hash)
 {
 	FAIL_IF(!ctx, "context can't be NULL");
-	*hash = SimHash(ctx->fingerprinter.GetFingerprint());
+	*hash = SimHash(ctx->fingerprinter->GetFingerprint());
 	return 1;
 }
 
 int chromaprint_clear_fingerprint(ChromaprintContext *ctx)
 {
 	FAIL_IF(!ctx, "context can't be NULL");
-	ctx->fingerprinter.ClearFingerprint();
+	ctx->fingerprinter->ClearFingerprint();
 	return 1;
 }
 
